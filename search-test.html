@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Video Library Search — Real Algorithm Mock</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 14px/1.5 -apple-system, Segoe UI, Roboto, sans-serif; max-width: 1100px; margin: 0 auto; padding: 24px; color: #1a1a1a; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  header p { color: #555; margin: 0 0 20px; }
+  .search-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  #q { flex: 1; padding: 10px 12px; font-size: 16px; border: 2px solid #ccc; border-radius: 6px; }
+  #q:focus { outline: none; border-color: #1570EF; }
+  button { padding: 10px 14px; font-size: 14px; border: 1px solid #ccc; background: #f7f7f7; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #ebebeb; }
+  .quick-queries { margin-bottom: 16px; }
+  .quick-queries span { color: #555; margin-right: 8px; }
+  .quick-queries button { padding: 4px 10px; font-size: 12px; margin-right: 4px; }
+  .trace { background: #f0f4f8; border-left: 4px solid #1570EF; padding: 10px 14px; margin-bottom: 12px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .trace.fallback { background: #fff4e5; border-left-color: #f59e0b; }
+  .trace.empty { display: none; }
+  #datasource { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+  #meta { color: #555; font-size: 13px; margin-bottom: 10px; }
+  .results { display: flex; flex-direction: column; gap: 10px; }
+  .result { border: 1px solid #e0e0e0; border-radius: 8px; padding: 14px; background: #fff; }
+  .result.fallback { background: #fffaf0; border-color: #fbd38d; }
+  .result-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .result-title { font-weight: 600; font-size: 16px; margin: 0; }
+  .result-subtitle { color: #555; margin: 2px 0 8px; font-size: 14px; font-style: italic; }
+  .result-body { color: #333; font-size: 13px; margin-bottom: 8px; }
+  .rank-badge { background: #16a34a; color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 11px; white-space: nowrap; font-family: ui-monospace, Consolas, monospace; }
+  .rank-badge.title-late { background: #ca8a04; }
+  .rank-badge.no-title { background: #6b7280; }
+  .rank-badge.fallback { background: #f59e0b; }
+  .fields { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+  .field-tag { background: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-family: ui-monospace, Consolas, monospace; }
+  .field-tag.title { background: #dcfce7; color: #14532d; }
+  .field-tag.subtitle { background: #dbeafe; color: #1e3a8a; }
+  .field-tag.body { background: #f3f4f6; color: #374151; }
+  .taxonomy { font-size: 11px; color: #888; margin-top: 6px; }
+  .taxonomy span { background: #eef2f7; padding: 1px 6px; border-radius: 10px; margin-right: 4px; }
+  mark { background: #fef08a; padding: 0 1px; }
+  footer { margin-top: 40px; color: #555; font-size: 12px; border-top: 1px solid #eee; padding-top: 16px; }
+  footer ol, footer ul { margin: 6px 0; }
+  footer code { background: #f6f8fa; padding: 1px 4px; border-radius: 3px; font-size: 11px; }
+
+  /* Analysis section */
+  #analysis-section { margin-top: 32px; padding-top: 20px; border-top: 2px solid #e0e0e0; }
+  #analysis-section h2 { font-size: 18px; margin: 16px 0 8px; }
+  #runAnalysis { background: #1570EF; color: #fff; border: none; padding: 12px 22px; font-size: 14px; font-weight: 600; }
+  #runAnalysis:hover:not(:disabled) { background: #0d4ec6; }
+  #runAnalysis:disabled { opacity: 0.6; cursor: wait; }
+  .report-meta { color: #555; font-size: 13px; margin: 8px 0 16px; }
+  .findings-box { background: #f8f9fb; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; }
+  .finding { margin: 6px 0; padding: 8px 12px; border-radius: 4px; font-size: 13px; }
+  .finding.bad { background: #fee2e2; color: #991b1b; }
+  .finding.warn { background: #fef3c7; color: #92400e; }
+  .finding.good { background: #d1fae5; color: #065f46; }
+  .finding code { background: rgba(0,0,0,0.06); padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+  .finding-detail { font-size: 12px; color: #555; margin: 4px 0 8px 28px; }
+  .report-table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 13px; }
+  .report-table th, .report-table td { border: 1px solid #e0e0e0; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .report-table th { background: #f3f4f6; font-weight: 600; }
+  .report-table tr.no-results { background: #fef2f2; }
+  .report-table tr.high-coverage { background: #fef3c7; }
+  .report-table tr.no-title-hits { background: #fff7ed; }
+  .report-table small { color: #888; }
+  .report-actions { margin: 16px 0; display: flex; gap: 8px; }
+  .report-actions button { background: #f7f7f7; }
+  details.cat { margin-bottom: 12px; }
+  details.cat > summary { padding: 8px 12px; background: #eef2f7; border-radius: 4px; cursor: pointer; font-weight: 600; }
+  details.cat > summary:hover { background: #e2e8f0; }
+  /* Per-category scrollable box — keeps long tables (typos, realistic, etc.) from blowing out vertical space */
+  .scroll-box { max-height: 340px; overflow-y: auto; border: 1px solid #e0e0e0; border-radius: 4px; margin-top: 6px; background: white; }
+  .scroll-box .comparison-table { margin: 0; }
+  .scroll-box .comparison-table thead th { position: sticky; top: 0; z-index: 1; box-shadow: inset 0 -1px 0 #d1d5db; }
+  .anomaly-list { margin: 0; padding-left: 18px; font-size: 13px; }
+  .anomaly-list li { margin: 4px 0; }
+
+  /* Pagination */
+  .pagination { display: flex; gap: 6px; align-items: center; justify-content: center; padding: 10px 14px; margin: 6px 0; background: #f8f9fb; border: 1px solid #e0e0e0; border-radius: 6px; flex-wrap: wrap; }
+  .page-btn { padding: 6px 12px; font-size: 13px; min-width: 60px; }
+  .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .page-indicator { font-size: 13px; color: #555; padding: 0 12px; font-weight: 600; }
+
+  /* Variant selector */
+  .variant-bar { background: #f0f4f8; border: 1px solid #c5d3e3; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .variant-bar label { font-weight: 600; font-size: 13px; }
+  .variant-bar select { padding: 6px 8px; font-size: 13px; border: 1px solid #ccc; border-radius: 4px; flex: 1; min-width: 280px; }
+  .variant-bar .desc { color: #555; font-size: 12px; font-style: italic; flex-basis: 100%; }
+
+  /* Comparison table */
+  #runComparison { background: #16a34a; color: #fff; border: none; padding: 12px 22px; font-size: 14px; font-weight: 600; }
+  #runComparison:hover:not(:disabled) { background: #0f7a37; }
+  #runComparison:disabled { opacity: 0.6; cursor: wait; }
+  .comparison-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0 20px; }
+  .comparison-table th, .comparison-table td { border: 1px solid #d1d5db; padding: 5px 8px; text-align: right; }
+  .comparison-table th:first-child, .comparison-table td:first-child { text-align: left; }
+  .comparison-table thead th { background: #f3f4f6; }
+  .comparison-table th.winner { background: #d1fae5; color: #065f46; }
+  .comparison-table td.winner { background: #ecfdf5; font-weight: 700; }
+  .comparison-table td.loser { background: #fee2e2; color: #991b1b; }
+  .comparison-table caption { caption-side: top; text-align: left; font-weight: 600; padding: 8px 0 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Video Library Search — Real Algorithm Mock</h1>
+  <p>Faithful port of <code>TeachingChannelRepository.GetAllVideos</code> (lines 482–684).</p>
+</header>
+
+<div class="variant-bar">
+  <label for="variantSelect">Algorithm variant:</label>
+  <select id="variantSelect">
+    <option value="master">Master variant</option>
+    <option value="v1">V1 — Current (substring + IndexOf sort)</option>
+    <option value="v2">V2 — V1 + Multi-word AND matching</option>
+    <option value="v3">V3 — V2 + Stopword filtering</option>
+    <option value="v4">V4 — V3 + Stemming (reading↔read, math↔mathematics)</option>
+    <option value="v5">V5 — V4 + Field-weighted ranking (title≫body)</option>
+    <option value="v6">V6 — V5 + Typo tolerance (trigram fallback)</option>
+  </select>
+  <span class="desc" id="variantDesc"></span>
+</div>
+
+<div class="search-bar">
+  <input type="search" id="q" placeholder="Type to search…" autofocus autocomplete="off">
+</div>
+
+<div class="quick-queries">
+  <span>Try:</span>
+  <button data-q="development">development</button>
+  <button data-q="the">the</button>
+  <button data-q="math">math</button>
+  <button data-q="reading">reading</button>
+  <button data-q="phonics">phonics</button>
+  <button data-q="kindergarten">kindergarten</button>
+  <button data-q="developmnt">developmnt (typo → 0 results)</button>
+  <button data-q="xyzpdq">xyzpdq (no results → fallback)</button>
+</div>
+
+<div id="trace" class="trace empty"></div>
+<div id="datasource"></div>
+<div id="meta"></div>
+<div id="results" class="results"></div>
+
+<section id="analysis-section">
+  <h2>Automated analysis</h2>
+  <p class="report-meta">Runs ~35 test queries against the full corpus and flags issues. Same algorithm as the interactive search above.</p>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <button id="runAnalysis">Run analysis on selected variant</button>
+    <button id="runComparison">Compare all 6 variants</button>
+  </div>
+  <div id="analysisOutput"></div>
+</section>
+
+<footer>
+  <details open>
+    <summary>What this page actually does</summary>
+    <p>Steps, in order — same as the live site:</p>
+    <ol>
+      <li><strong>Substring filter</strong> (case-insensitive LIKE '%query%') on all of:
+        <ul>
+          <li><code>Title</code>, <code>SubTitle</code>, <code>Body</code></li>
+          <li><code>Category</code> name</li>
+          <li>Any <code>Subjects</code>, <code>Grades</code>, <code>Topics</code>, or <code>RawTags</code> name</li>
+        </ul>
+      </li>
+      <li><strong>If zero matches</strong>: return 8 fallback videos and flag <code>noSearchResultFound = true</code>. (Live site uses 8 most-recent by DateCreated; mock uses first 8 by NodeId since DateCreated isn't in the CSV export.)</li>
+      <li><strong>Sort by <code>Title.IndexOf(query)</code> ascending</strong>: titles where the term appears earlier rank higher; titles without the term at all sink to the bottom (score = MaxValue).</li>
+      <li><strong>Tiebreak by Title alphabetical</strong>, then <code>DateAuthored</code> descending. (Mock skips the date tiebreak because <code>AuthoredOn</code> is empty in the export.)</li>
+    </ol>
+    <p>No fuzzy matching. No typo tolerance. No synonym expansion. No relevance ranking by hit count, popularity, or body matches.</p>
+  </details>
+</footer>
+
+<script src="videos.js" onerror="console.log('videos.js not found — using 5 synthetic fixtures')"></script>
+<script>
+'use strict';
+
+// Synthetic fallback if videos.js is missing
+const SYNTHETIC_VIDEOS = [
+  { id: 1, title: "Development of Place Value", subTitle: "", body: "First-grade students develop place value understanding through hands-on activities.", category: "Math", subjects: ["Mathematics"], grades: ["1"], topics: ["Number Sense"], rawTags: ["math", "place-value"] },
+  { id: 2, title: "Professional Development Strategies", subTitle: "", body: "Effective PD models for teacher growth.", category: "Pedagogy", subjects: ["General"], grades: ["All"], topics: ["PD"], rawTags: ["pd", "professional-development"] },
+  { id: 3, title: "Reading Comprehension Strategies", subTitle: "", body: "Helping students develop comprehension skills.", category: "Literacy", subjects: ["Reading"], grades: ["3"], topics: ["Comprehension"], rawTags: ["reading"] },
+  { id: 4, title: "Phonics Foundations", subTitle: "", body: "Systematic phonics instruction for early readers — covers letter-sound development.", category: "Literacy", subjects: ["Reading"], grades: ["K", "1"], topics: ["Phonics"], rawTags: ["phonics"] },
+  { id: 5, title: "The Art of Asking Questions", subTitle: "", body: "Higher-order questioning techniques.", category: "Pedagogy", subjects: ["General"], grades: ["All"], topics: ["Questioning"], rawTags: ["thinking"] }
+];
+
+// Prefer real data from videos.js if loaded
+let VIDEOS = (window.LOADED_VIDEOS && window.LOADED_VIDEOS.length > 0)
+  ? window.LOADED_VIDEOS.map(v => ({
+      id: v.id,
+      title: v.title || '',
+      subTitle: v.subTitle || '',
+      body: v.body || '',
+      category: v.category || '',
+      subjects: v.subjects || [],
+      grades: (v.grades || []).map(String),
+      topics: v.topics || [],
+      rawTags: v.rawTags || [],
+      // not used by the algorithm; shown in result cards for context
+      objective: v.objective,
+      questions: v.questions,
+      duration: v.duration,
+      teacher: v.teacher,
+      school: v.school,
+      titleTags: v.titleTags
+    }))
+  : SYNTHETIC_VIDEOS;
+
+(function() {
+  const el = document.getElementById('datasource');
+  if (window.LOADED_VIDEOS && window.LOADED_VIDEOS.length > 0) {
+    el.textContent = `Loaded ${VIDEOS.length} real videos from videos.js`;
+    el.style.color = '#16a34a';
+  } else {
+    el.textContent = `Using 5 synthetic fixtures (videos.js not loaded)`;
+    el.style.color = '#888';
+  }
+})();
+
+// ---------- Algorithm — direct port of TeachingChannelRepository.GetAllVideos ----------
+
+function ciContains(s, sub) { return s ? s.toLowerCase().includes(sub) : false; }
+
+function matchedFields(v, q) {
+  const fields = [];
+  if (ciContains(v.title, q)) fields.push('Title');
+  if (ciContains(v.subTitle, q)) fields.push('SubTitle');
+  if (ciContains(v.body, q)) fields.push('Body');
+  if (ciContains(v.category, q)) fields.push('Category');
+  if ((v.subjects || []).some(s => ciContains(s, q))) fields.push('Subjects');
+  if ((v.grades || []).some(g => ciContains(g, q))) fields.push('Grades');
+  if ((v.topics || []).some(t => ciContains(t, q))) fields.push('Topics');
+  if ((v.rawTags || []).some(t => ciContains(t, q))) fields.push('RawTags');
+  return fields;
+}
+
+function searchV1(query, videos) {
+  if (!query || !query.trim()) return { results: [], empty: true };
+
+  const q = query.toLowerCase();
+
+  // Step 1: substring filter on 8 fields
+  const matches = videos.filter(v =>
+       ciContains(v.title, q)
+    || ciContains(v.subTitle, q)
+    || ciContains(v.body, q)
+    || ciContains(v.category, q)
+    || (v.subjects || []).some(s => ciContains(s, q))
+    || (v.grades || []).some(g => ciContains(g, q))
+    || (v.topics || []).some(t => ciContains(t, q))
+    || (v.rawTags || []).some(t => ciContains(t, q))
+  );
+
+  // Step 2: if zero, fallback to 8 (mock: first 8 by id since CSV has no DateCreated)
+  if (matches.length === 0) {
+    return {
+      results: videos.slice(0, 8).map(v => ({ video: v, isFallback: true })),
+      noSearchResultFound: true,
+      totalMatches: 0
+    };
+  }
+
+  // Step 3: sort by Title.IndexOf ascending, then Title alphabetical
+  // (Tertiary by DateAuthored desc skipped — AuthoredOn is empty in the export)
+  const scored = matches.map(v => ({
+    video: v,
+    titleIdx: (v.title || '').toLowerCase().indexOf(q)
+  }));
+  scored.sort((a, b) => {
+    const aScore = a.titleIdx >= 0 ? a.titleIdx : Number.MAX_SAFE_INTEGER;
+    const bScore = b.titleIdx >= 0 ? b.titleIdx : Number.MAX_SAFE_INTEGER;
+    if (aScore !== bScore) return aScore - bScore;
+    return (a.video.title || '').localeCompare(b.video.title || '');
+  });
+
+  return {
+    results: scored.map(s => ({
+      video: s.video,
+      titleIdx: s.titleIdx,
+      fields: matchedFields(s.video, q)
+    })),
+    totalMatches: matches.length
+  };
+}
+
+// ===================================================================
+// ALGORITHM VARIANTS — V2 through V6
+// Each is a strict improvement, designed to map cleanly to Postgres FTS + pg_trgm.
+// ===================================================================
+
+// English stopwords (abbreviated Postgres english stopword list)
+const STOPWORDS = new Set([
+  'a','an','and','are','as','at','be','been','by','for','from','has','have','had',
+  'he','her','his','i','in','is','it','its','of','on','or','so','such','that',
+  'the','their','this','to','was','were','will','with','what','which','who'
+]);
+
+// Lightweight English stemmer (Snowball-lite). Maps to to_tsvector('english',...) in Postgres.
+function stem(word) {
+  if (!word || word.length < 4) return word;
+  let w = word;
+  if (w.endsWith('izations')) return w.slice(0, -8) + 'ize';
+  if (w.endsWith('ization'))  return w.slice(0, -7) + 'ize';
+  if (w.endsWith('ations'))   return w.slice(0, -6) + 'ate';
+  if (w.endsWith('ation'))    return w.slice(0, -5) + 'ate';
+  if (w.endsWith('ies') && w.length > 4) return w.slice(0, -3) + 'y';
+  if (w.endsWith('ing') && w.length > 5) w = w.slice(0, -3);
+  else if (w.endsWith('ed') && w.length > 4) w = w.slice(0, -2);
+  else if (w.endsWith('es') && w.length > 4) w = w.slice(0, -2);
+  else if (w.endsWith('s') && !w.endsWith('ss') && w.length > 3) w = w.slice(0, -1);
+  if (w.endsWith('est') && w.length > 4) w = w.slice(0, -3);
+  else if (w.endsWith('er') && w.length > 4) w = w.slice(0, -2);
+  return w;
+}
+
+function tokenize(text) {
+  if (!text) return [];
+  return text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+// Trigram similarity — mirrors Postgres pg_trgm
+function trigrams(s) {
+  if (!s) return new Set();
+  const padded = '  ' + s.toLowerCase().trim() + '  ';
+  const out = new Set();
+  for (let i = 0; i < padded.length - 2; i++) out.add(padded.substring(i, i + 3));
+  return out;
+}
+
+function trigramSimilarity(a, b) {
+  const ta = trigrams(a), tb = trigrams(b);
+  if (ta.size === 0 || tb.size === 0) return 0;
+  let common = 0;
+  for (const t of ta) if (tb.has(t)) common++;
+  const union = ta.size + tb.size - common;
+  return union > 0 ? common / union : 0;
+}
+
+// pg_trgm word_similarity: best similarity between query and ANY single word in the text.
+// Critical for fuzzy matching against long titles — otherwise unrelated words in the title
+// dilute the score and typos never clear the threshold.
+function bestWordSimilarity(query, text) {
+  if (!text || !query) return 0;
+  const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3);
+  let best = 0;
+  for (const w of words) {
+    const sim = trigramSimilarity(query, w);
+    if (sim > best) best = sim;
+    if (best >= 0.99) break;
+  }
+  return best;
+}
+
+// Cache stemmed-tokens per field per video
+const STEMS_CACHE = new WeakMap();
+function videoFieldStems(v) {
+  let cached = STEMS_CACHE.get(v);
+  if (cached) return cached;
+  const stemSet = s => new Set(tokenize(s).map(stem));
+  cached = {
+    Title:    stemSet(v.title),
+    SubTitle: stemSet(v.subTitle),
+    Body:     stemSet(v.body),
+    Category: stemSet(v.category),
+    Subjects: stemSet((v.subjects || []).join(' ')),
+    Grades:   stemSet((v.grades || []).join(' ')),
+    Topics:   stemSet((v.topics || []).join(' ')),
+    RawTags:  stemSet((v.rawTags || []).join(' '))
+  };
+  STEMS_CACHE.set(v, cached);
+  return cached;
+}
+
+// Field weights — mirrors Postgres setweight() with A/B/C/D priorities
+const FIELD_WEIGHTS = {
+  Title:    1.0,  // A
+  SubTitle: 0.6,  // B
+  Subjects: 0.4,  // C
+  Topics:   0.4,
+  RawTags:  0.3,
+  Category: 0.3,
+  Grades:   0.2,
+  Body:     0.1   // D
+};
+
+function fallback() {
+  return {
+    results: VIDEOS.slice(0, 8).map(v => ({ video: v, isFallback: true })),
+    noSearchResultFound: true,
+    totalMatches: 0
+  };
+}
+
+function videoMatchesWord(v, w) {
+  return ciContains(v.title, w) || ciContains(v.subTitle, w) || ciContains(v.body, w) ||
+         ciContains(v.category, w) ||
+         (v.subjects||[]).some(s => ciContains(s, w)) ||
+         (v.grades||[]).some(g => ciContains(g, w)) ||
+         (v.topics||[]).some(t => ciContains(t, w)) ||
+         (v.rawTags||[]).some(t => ciContains(t, w));
+}
+
+function videoContainsTerm(v, term, useStemming) {
+  if (!useStemming) return videoMatchesWord(v, term);
+  const fs = videoFieldStems(v);
+  return fs.Title.has(term) || fs.SubTitle.has(term) || fs.Body.has(term) ||
+         fs.Category.has(term) || fs.Subjects.has(term) || fs.Grades.has(term) ||
+         fs.Topics.has(term) || fs.RawTags.has(term);
+}
+
+function fieldContainsTerm(v, field, term, useStemming) {
+  if (useStemming) return videoFieldStems(v)[field].has(term);
+  switch (field) {
+    case 'Title':    return ciContains(v.title, term);
+    case 'SubTitle': return ciContains(v.subTitle, term);
+    case 'Body':     return ciContains(v.body, term);
+    case 'Category': return ciContains(v.category, term);
+    case 'Subjects': return (v.subjects||[]).some(s => ciContains(s, term));
+    case 'Grades':   return (v.grades||[]).some(g => ciContains(g, term));
+    case 'Topics':   return (v.topics||[]).some(t => ciContains(t, term));
+    case 'RawTags':  return (v.rawTags||[]).some(t => ciContains(t, term));
+  }
+  return false;
+}
+
+function fieldsContainingTerms(v, terms, useStemming) {
+  const set = new Set();
+  for (const term of terms) {
+    for (const field of Object.keys(FIELD_WEIGHTS)) {
+      if (fieldContainsTerm(v, field, term, useStemming)) set.add(field);
+    }
+  }
+  return Array.from(set);
+}
+
+// ---------- V2: Multi-word AND ----------
+function searchV2(query, videos) {
+  if (!query || !query.trim()) return { results: [], empty: true };
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const matched = videos.filter(v => words.every(w => videoMatchesWord(v, w)));
+  if (matched.length === 0) return fallback();
+
+  const scored = matched.map(v => ({
+    video: v,
+    titleIdx: (v.title || '').toLowerCase().indexOf(words[0]),
+    fields: fieldsContainingTerms(v, words, false)
+  }));
+  scored.sort((a, b) => {
+    const aS = a.titleIdx >= 0 ? a.titleIdx : Number.MAX_SAFE_INTEGER;
+    const bS = b.titleIdx >= 0 ? b.titleIdx : Number.MAX_SAFE_INTEGER;
+    return aS - bS || (a.video.title || '').localeCompare(b.video.title || '');
+  });
+  return { results: scored, totalMatches: matched.length };
+}
+
+// Shared backbone for V3/V4/V5
+function runWordsBasedSearch(query, videos, useStemming, useFieldRanking) {
+  if (!query || !query.trim()) return { results: [], empty: true };
+  const allWords = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = allWords.filter(w => !STOPWORDS.has(w));
+  if (words.length === 0) return { results: [], totalMatches: 0, allStopwords: true };
+
+  const queryTerms = useStemming ? words.map(stem) : words;
+  const matched = videos.filter(v => queryTerms.every(qt => videoContainsTerm(v, qt, useStemming)));
+  if (matched.length === 0) return fallback();
+
+  const scored = matched.map(v => {
+    let score = 0;
+    if (useFieldRanking) {
+      for (const term of queryTerms) {
+        for (const field of Object.keys(FIELD_WEIGHTS)) {
+          if (fieldContainsTerm(v, field, term, useStemming)) score += FIELD_WEIGHTS[field];
+        }
+      }
+    }
+    return {
+      video: v,
+      titleIdx: (v.title || '').toLowerCase().indexOf(words[0]),
+      fields: fieldsContainingTerms(v, queryTerms, useStemming),
+      score
+    };
+  });
+
+  if (useFieldRanking) {
+    scored.sort((a, b) =>
+      b.score - a.score ||
+      (a.titleIdx < 0 ? Number.MAX_SAFE_INTEGER : a.titleIdx) - (b.titleIdx < 0 ? Number.MAX_SAFE_INTEGER : b.titleIdx) ||
+      (a.video.title || '').localeCompare(b.video.title || '')
+    );
+  } else {
+    scored.sort((a, b) => {
+      const aS = a.titleIdx >= 0 ? a.titleIdx : Number.MAX_SAFE_INTEGER;
+      const bS = b.titleIdx >= 0 ? b.titleIdx : Number.MAX_SAFE_INTEGER;
+      return aS - bS || (a.video.title || '').localeCompare(b.video.title || '');
+    });
+  }
+  return { results: scored, totalMatches: matched.length };
+}
+
+function searchV3(query, videos) { return runWordsBasedSearch(query, videos, false, false); }
+function searchV4(query, videos) { return runWordsBasedSearch(query, videos, true,  false); }
+function searchV5(query, videos) { return runWordsBasedSearch(query, videos, true,  true ); }
+
+// ---------- V6: V5 + Trigram typo tolerance (pg_trgm fallback) ----------
+// Uses word_similarity-style matching: for each query word, find the best similarity to
+// any single word in the title or subtitle. Threshold 0.55 matches pg_trgm's default
+// for word_similarity. We require ALL query words to clear the threshold against
+// SOME field word (so multi-word typo queries still need every word to roughly match).
+function searchV6(query, videos) {
+  const v5 = searchV5(query, videos);
+  if (v5.totalMatches > 0) return v5;
+
+  const q = (query || '').toLowerCase().trim();
+  if (!q) return v5;
+  const qWords = q.split(/\s+/).filter(w => w.length >= 3);
+  if (qWords.length === 0) return fallback();
+
+  // Don't fuzzy-fall-back on stopword-only queries. V5 returns 0 for them because they
+  // got stripped, not because of a typo — running fuzzy here matches the literal stopword
+  // in titles (e.g. "the" → titles containing the word "the") and produces a wall of
+  // irrelevant results. Drop stopwords; if nothing meaningful is left, return V5's empty.
+  const meaningfulWords = qWords.filter(w => !STOPWORDS.has(w));
+  if (meaningfulWords.length === 0) return v5;
+
+  const THRESHOLD = 0.45;
+
+  const scored = videos
+    .map(v => {
+      const title = (v.title || '').toLowerCase();
+      const subTitle = (v.subTitle || '').toLowerCase();
+      // For each meaningful query word, the best similarity to any title/subtitle word
+      const perWord = meaningfulWords.map(qw => Math.max(
+        bestWordSimilarity(qw, title),
+        bestWordSimilarity(qw, subTitle) * 0.9  // subtitle slight discount
+      ));
+      // Require every query word clears the threshold
+      const passes = perWord.every(s => s >= THRESHOLD);
+      const score = perWord.reduce((a, b) => a + b, 0) / perWord.length;
+      return { video: v, score, passes };
+    })
+    .filter(c => c.passes)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 50);
+
+  if (scored.length === 0) return fallback();
+
+  return {
+    results: scored.map(c => ({
+      video: c.video,
+      titleIdx: -1,
+      fields: ['Title (fuzzy)'],
+      similarity: c.score,
+      score: c.score
+    })),
+    totalMatches: scored.length,
+    fuzzyFallback: true
+  };
+}
+
+// ---------- Dispatcher ----------
+// Master always points at the current "best" variant — the one we'd port to Postgres if
+// we shipped today. When a new technique wins on the harness, repoint searchMaster and
+// the rest of the page picks it up automatically. Master is excluded from comparison
+// reports (it would just duplicate whichever variant it currently points at).
+function searchMaster(query, videos) {
+  return searchV6(query, videos);
+}
+
+const VARIANTS = {
+  master: { label: 'Master variant', search: searchMaster, desc: 'The current best variant — the one we would port to Postgres. Points at V6 today. Excluded from comparison runs. To change it, repoint searchMaster.', isMaster: true },
+  v1: { label: 'V1 — Current',                     search: searchV1, desc: 'Substring match on full query, sort by Title.IndexOf. Same as live site.' },
+  v2: { label: 'V2 — Multi-word AND',              search: searchV2, desc: 'Split query into words; require ALL words to match somewhere. Fixes the realistic-query problem.' },
+  v3: { label: 'V3 — V2 + stopwords',              search: searchV3, desc: 'V2, plus drops "the", "a", "of" etc. before matching. Stopwords stop returning the whole corpus.' },
+  v4: { label: 'V4 — V3 + stemming',               search: searchV4, desc: 'V3, plus stems both query and field tokens. "math" finds "mathematics", "reading" finds "read".' },
+  v5: { label: 'V5 — V4 + field-weighted ranking', search: searchV5, desc: 'V4, plus ranks by field weights (Title>>Body) and hit count. Replaces alphabetical fallback.' },
+  v6: { label: 'V6 — V5 + typo tolerance',         search: searchV6, desc: 'V5 plus trigram-similarity fallback against Title when V5 returns zero (mirrors pg_trgm).' }
+};
+
+function comparisonVariantKeys() {
+  return Object.keys(VARIANTS).filter(k => !VARIANTS[k].isMaster);
+}
+
+let currentVariant = 'master';
+
+function search(query, videos) {
+  return VARIANTS[currentVariant].search(query, videos);
+}
+
+function updateVariantDesc() {
+  const d = document.getElementById('variantDesc');
+  if (d) d.textContent = VARIANTS[currentVariant].desc;
+}
+
+// ---------- Rendering ----------
+
+function escapeHtml(s) {
+  return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function highlight(text, query) {
+  if (!text || !query) return escapeHtml(text || '');
+  const escapedQ = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!escapedQ) return escapeHtml(text);
+  return escapeHtml(text).replace(new RegExp(escapedQ, 'gi'), m => `<mark>${m}</mark>`);
+}
+
+function rankBadge(r) {
+  if (r.isFallback) return `<span class="rank-badge fallback">fallback</span>`;
+  if (r.titleIdx < 0) return `<span class="rank-badge no-title">not in title</span>`;
+  if (r.titleIdx === 0) return `<span class="rank-badge">title pos 0</span>`;
+  if (r.titleIdx <= 10) return `<span class="rank-badge">title pos ${r.titleIdx}</span>`;
+  return `<span class="rank-badge title-late">title pos ${r.titleIdx}</span>`;
+}
+
+function fieldsHtml(fields) {
+  if (!fields || !fields.length) return '';
+  return `<div class="fields">${
+    fields.map(f => {
+      const cls = f === 'Title' ? 'title' : f === 'SubTitle' ? 'subtitle' : f === 'Body' ? 'body' : '';
+      return `<span class="field-tag ${cls}">matched in ${f}</span>`;
+    }).join('')
+  }</div>`;
+}
+
+const PAGE_SIZE = 25;
+let currentPage = 0;
+
+function renderPagination(totalResults) {
+  const totalPages = Math.max(1, Math.ceil(totalResults / PAGE_SIZE));
+  if (totalPages <= 1) return '';
+  return `<div class="pagination">
+    <button class="page-btn" data-action="first" ${currentPage === 0 ? 'disabled' : ''}>« First</button>
+    <button class="page-btn" data-action="prev"  ${currentPage === 0 ? 'disabled' : ''}>‹ Prev</button>
+    <span class="page-indicator">Page ${currentPage + 1} of ${totalPages}</span>
+    <button class="page-btn" data-action="next" ${currentPage >= totalPages - 1 ? 'disabled' : ''}>Next ›</button>
+    <button class="page-btn" data-action="last" ${currentPage >= totalPages - 1 ? 'disabled' : ''}>Last »</button>
+  </div>`;
+}
+
+function render(query, result) {
+  const trace = document.getElementById('trace');
+  const meta = document.getElementById('meta');
+  const resultsEl = document.getElementById('results');
+
+  if (!query || result.empty) {
+    trace.className = 'trace empty';
+    meta.textContent = '';
+    resultsEl.innerHTML = '';
+    return;
+  }
+
+  const totalResults = result.results.length;
+  const totalPages = Math.max(1, Math.ceil(totalResults / PAGE_SIZE));
+  if (currentPage >= totalPages) currentPage = 0;
+  const start = currentPage * PAGE_SIZE;
+  const end = Math.min(start + PAGE_SIZE, totalResults);
+  const pageResults = result.results.slice(start, end);
+
+  if (result.noSearchResultFound) {
+    trace.className = 'trace fallback';
+    trace.innerHTML = `Step 1: substring match on 8 fields → <strong>0 results</strong> → Step 2 fallback: returning 8 videos with <code>noSearchResultFound=true</code>`;
+    meta.textContent = `0 matches for "${query}" — showing fallback (which the live site would label as "no results")`;
+  } else {
+    trace.className = 'trace';
+    trace.innerHTML = `Step 1: substring match → <strong>${result.totalMatches} matches</strong> &nbsp;→&nbsp; Step 3: sorted by title-position ascending`;
+    meta.textContent = `${result.totalMatches} matches for "${query}" — showing ${start + 1}–${end}`;
+  }
+
+  const pagerHtml = renderPagination(totalResults);
+
+  resultsEl.innerHTML = pagerHtml + pageResults.map(r => {
+    const v = r.video;
+    const tax = [
+      v.category ? `<span>${escapeHtml(v.category)}</span>` : '',
+      ...(v.subjects || []).map(s => `<span>${escapeHtml(s)}</span>`),
+      ...(v.grades || []).map(g => `<span>G${escapeHtml(g)}</span>`),
+      ...(v.topics || []).slice(0, 3).map(t => `<span>${escapeHtml(t)}</span>`),
+      ...(v.rawTags || []).slice(0, 3).map(t => `<span>#${escapeHtml(t)}</span>`)
+    ].filter(Boolean).join('');
+    return `<div class="result ${r.isFallback ? 'fallback' : ''}">
+      <div class="result-header">
+        <h3 class="result-title">${highlight(v.title || '(no title)', query)}</h3>
+        ${rankBadge(r)}
+      </div>
+      ${v.subTitle ? `<div class="result-subtitle">${highlight(v.subTitle, query)}</div>` : ''}
+      ${v.body ? `<div class="result-body">${highlight(v.body.slice(0, 300) + (v.body.length > 300 ? '…' : ''), query)}</div>` : ''}
+      ${fieldsHtml(r.fields)}
+      <div class="taxonomy">${tax}</div>
+    </div>`;
+  }).join('') + pagerHtml;
+
+  // Wire up pagination buttons (both top and bottom copies)
+  resultsEl.querySelectorAll('.page-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.action;
+      if (action === 'prev'  && currentPage > 0) currentPage--;
+      else if (action === 'next' && currentPage < totalPages - 1) currentPage++;
+      else if (action === 'first') currentPage = 0;
+      else if (action === 'last')  currentPage = totalPages - 1;
+      render(query, result);
+      resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+}
+
+// ---------- Events ----------
+
+const qEl = document.getElementById('q');
+qEl.addEventListener('input', () => {
+  currentPage = 0;
+  render(qEl.value, search(qEl.value, VIDEOS));
+});
+
+document.querySelectorAll('.quick-queries button').forEach(b => {
+  b.addEventListener('click', () => {
+    qEl.value = b.dataset.q;
+    qEl.dispatchEvent(new Event('input'));
+    qEl.focus();
+  });
+});
+
+// ===================================================================
+// AUTOMATED ANALYSIS
+// ===================================================================
+
+const TEST_QUERIES = [
+  // Stopwords — common English words (expect huge result counts in V1)
+  { q: 'the',  cat: 'stopword' },
+  { q: 'a',    cat: 'stopword' },
+  { q: 'of',   cat: 'stopword' },
+  { q: 'and',  cat: 'stopword' },
+  { q: 'for',  cat: 'stopword' },
+  { q: 'to',   cat: 'stopword' },
+  { q: 'with', cat: 'stopword' },
+  { q: 'in',   cat: 'stopword' },
+  { q: 'on',   cat: 'stopword' },
+  { q: 'at',   cat: 'stopword' },
+  { q: 'by',   cat: 'stopword' },
+  { q: 'is',   cat: 'stopword' },
+
+  // Substring noise — short queries that match unintended words
+  { q: 'art', cat: 'noise' },
+  { q: 'ed',  cat: 'noise' },
+  { q: 'ing', cat: 'noise' },
+  { q: 'red', cat: 'noise' },
+  { q: 'age', cat: 'noise' },
+  { q: 'ion', cat: 'noise' },
+  { q: 'est', cat: 'noise' },
+  { q: 'ity', cat: 'noise' },
+
+  // Typos — should fail (no fuzzy). Mix of error types.
+  { q: 'developmnt',     cat: 'typo' },  // 1-char deletion
+  { q: 'phonix',         cat: 'typo' },  // substitution
+  { q: 'kindergaten',    cat: 'typo' },  // deletion
+  { q: 'kindergarden',   cat: 'typo' },  // common misspelling (substitution)
+  { q: 'mathmatics',     cat: 'typo' },  // deletion
+  { q: 'redaing',        cat: 'typo' },  // transposition
+  { q: 'comprehnsion',   cat: 'typo' },  // deletion
+  { q: 'engagment',      cat: 'typo' },  // deletion ("engagement")
+  { q: 'literasy',       cat: 'typo' },  // substitution
+  { q: 'diferentiation', cat: 'typo' },  // deletion
+  { q: 'asessment',      cat: 'typo' },  // deletion
+  { q: 'instructinal',   cat: 'typo' },  // deletion ("instructional")
+  { q: 'writting',       cat: 'typo' },  // insertion ("writing")
+  { q: 'scintific',      cat: 'typo' },  // deletion ("scientific")
+  { q: 'histroy',        cat: 'typo' },  // transposition ("history")
+  { q: 'geometery',      cat: 'typo' },  // insertion ("geometry")
+  { q: 'elemantary',     cat: 'typo' },  // substitution ("elementary")
+  { q: 'midddle',        cat: 'typo' },  // insertion ("middle")
+
+  // Education terms — drawn from real subjects/grades in your data
+  { q: 'reading',       cat: 'education' },
+  { q: 'math',          cat: 'education' },
+  { q: 'mathematics',   cat: 'education' },
+  { q: 'writing',       cat: 'education' },
+  { q: 'phonics',       cat: 'education' },
+  { q: 'comprehension', cat: 'education' },
+  { q: 'vocabulary',    cat: 'education' },
+  { q: 'fluency',       cat: 'education' },
+  { q: 'kindergarten',  cat: 'education' },
+  { q: 'algebra',       cat: 'education' },
+  { q: 'literacy',      cat: 'education' },
+  { q: 'science',       cat: 'education' },
+  { q: 'history',       cat: 'education' },
+  { q: 'geometry',      cat: 'education' },
+  { q: 'fractions',     cat: 'education' },
+  { q: 'spelling',      cat: 'education' },
+  { q: 'grammar',       cat: 'education' },
+  { q: 'biology',       cat: 'education' },
+  { q: 'chemistry',     cat: 'education' },
+
+  // Subjects — exact subject taxonomy values from the corpus (see metadata review)
+  { q: 'English Language Arts', cat: 'subject' },
+  { q: 'Math',                  cat: 'subject' },
+  { q: 'Social Studies',        cat: 'subject' },
+  { q: 'Science',               cat: 'subject' },
+  { q: 'Visual Arts',           cat: 'subject' },
+  { q: 'Performing Arts',       cat: 'subject' },
+  { q: 'Special Education',     cat: 'subject' },
+  { q: 'Physical Education',    cat: 'subject' },
+  { q: 'World Languages',       cat: 'subject' },
+  { q: 'Science of Reading',    cat: 'subject' },
+  { q: 'CTE',                   cat: 'subject' },
+  { q: 'Classroom Strategy',    cat: 'subject' },
+  { q: 'Leadership',            cat: 'subject' },
+  { q: 'Science/STEM',          cat: 'subject' },  // slash punctuation
+
+  // Acronyms — short education abbreviations teachers actually type
+  { q: 'ELA',  cat: 'acronym' },
+  { q: 'ELL',  cat: 'acronym' },
+  { q: 'ESL',  cat: 'acronym' },
+  { q: 'SEL',  cat: 'acronym' },
+  { q: 'STEM', cat: 'acronym' },
+  { q: 'AVID', cat: 'acronym' },
+  { q: 'PBL',  cat: 'acronym' },
+  { q: 'UDL',  cat: 'acronym' },
+  { q: 'IEP',  cat: 'acronym' },
+  { q: 'MTSS', cat: 'acronym' },
+  { q: 'NGSS', cat: 'acronym' },
+  { q: 'CCSS', cat: 'acronym' },
+
+  // Grade-level queries — variants teachers actually use
+  { q: 'kindergarten',     cat: 'grade' },
+  { q: '1st grade',        cat: 'grade' },
+  { q: '2nd grade',        cat: 'grade' },
+  { q: '3rd grade',        cat: 'grade' },
+  { q: '5th grade',        cat: 'grade' },
+  { q: 'high school',      cat: 'grade' },
+  { q: 'middle school',    cat: 'grade' },
+  { q: 'elementary',       cat: 'grade' },
+  { q: 'K-2',              cat: 'grade' },
+  { q: '3-5',              cat: 'grade' },
+  { q: '6-8',              cat: 'grade' },
+  { q: '9-12',             cat: 'grade' },
+  { q: 'grade 3',          cat: 'grade' },
+  { q: 'grade 9',          cat: 'grade' },
+  { q: 'early childhood',  cat: 'grade' },
+
+  // Phrases — multi-word search patterns from actual teaching practice
+  { q: 'guided reading',           cat: 'phrase' },
+  { q: 'professional development', cat: 'phrase' },
+  { q: 'small group',              cat: 'phrase' },
+  { q: 'exit ticket',              cat: 'phrase' },
+  { q: 'lesson plan',              cat: 'phrase' },
+  { q: 'classroom management',     cat: 'phrase' },
+  { q: 'lesson planning',          cat: 'phrase' },
+  { q: 'learning objectives',      cat: 'phrase' },
+  { q: 'read aloud',               cat: 'phrase' },
+  { q: 'anchor chart',             cat: 'phrase' },
+  { q: 'think pair share',         cat: 'phrase' },
+  { q: 'turn and talk',            cat: 'phrase' },
+  { q: 'number talk',              cat: 'phrase' },
+  { q: 'writing workshop',         cat: 'phrase' },
+  { q: 'shared reading',           cat: 'phrase' },
+
+  // Pedagogy concepts
+  { q: 'instructional strategies',  cat: 'pedagogy' },
+  { q: 'critical thinking',         cat: 'pedagogy' },
+  { q: 'student engagement',        cat: 'pedagogy' },
+  { q: 'formative assessment',      cat: 'pedagogy' },
+  { q: 'differentiation',           cat: 'pedagogy' },
+  { q: 'scaffolding',               cat: 'pedagogy' },
+  { q: 'metacognition',             cat: 'pedagogy' },
+  { q: 'growth mindset',            cat: 'pedagogy' },
+  { q: 'collaboration',             cat: 'pedagogy' },
+  { q: 'social emotional learning', cat: 'pedagogy' },
+  { q: 'questioning',               cat: 'pedagogy' },
+  { q: 'engagement',                cat: 'pedagogy' },
+
+  // Topics — taxonomy values pulled from the corpus
+  { q: 'classroom culture',          cat: 'topic' },
+  { q: 'common core',                cat: 'topic' },
+  { q: 'professional learning',      cat: 'topic' },
+  { q: 'learning objectives',        cat: 'topic' },
+  { q: 'next generation science',    cat: 'topic' },
+  { q: 'outdoor learning',           cat: 'topic' },
+  { q: 'hybrid learning',            cat: 'topic' },
+  { q: 'technology in the classroom',cat: 'topic' },
+  { q: 'instructional coaching',     cat: 'topic' },
+  { q: 'student wellness',           cat: 'topic' },
+  { q: 'teacher wellness',           cat: 'topic' },
+  { q: 'distance learning',          cat: 'topic' },
+
+  // Methods — pedagogical approaches teachers ask about
+  { q: 'inquiry-based',          cat: 'method' },
+  { q: 'project-based learning', cat: 'method' },
+  { q: 'socratic',               cat: 'method' },
+  { q: 'morning meeting',        cat: 'method' },
+  { q: 'behavior management',    cat: 'method' },
+  { q: 'summative assessment',   cat: 'method' },
+  { q: 'student voice',          cat: 'method' },
+  { q: 'trauma informed',        cat: 'method' },
+  { q: 'culturally responsive',  cat: 'method' },
+  { q: 'restorative justice',    cat: 'method' },
+  { q: 'blended learning',       cat: 'method' },
+  { q: 'flipped classroom',      cat: 'method' },
+
+  // Series — known brand / series names in the corpus
+  { q: 'RedThread',         cat: 'series' },
+  { q: 'Atmosphere Academy',cat: 'series' },
+  { q: 'Lavinia Group',     cat: 'series' },
+
+  // Taxonomy — terms that primarily appear in Subjects/Topics/Grades/RawTags
+  { q: 'New Teachers',      cat: 'taxonomy' },
+  { q: 'Common Core',       cat: 'taxonomy' },
+  { q: 'Classroom Culture', cat: 'taxonomy' },
+  { q: 'Distance Learning', cat: 'taxonomy' },
+
+  // Realistic — full natural-language queries a teacher might actually type
+  { q: 'classroom management high school', cat: 'realistic' },
+  { q: 'phonics kindergarten',             cat: 'realistic' },
+  { q: 'math intervention',                cat: 'realistic' },
+  { q: 'ELL strategies',                   cat: 'realistic' },
+  { q: 'engagement strategies',            cat: 'realistic' },
+  { q: '1st grade math',                   cat: 'realistic' },
+  { q: 'high school science',              cat: 'realistic' },
+  { q: 'reading comprehension strategies', cat: 'realistic' },
+  { q: 'middle school writing',            cat: 'realistic' },
+  { q: 'classroom routines',               cat: 'realistic' },
+  { q: 'kindergarten phonics',             cat: 'realistic' },
+  { q: 'high school math',                 cat: 'realistic' },
+  { q: 'middle school science',            cat: 'realistic' },
+  { q: 'elementary writing',               cat: 'realistic' },
+  { q: '1st grade reading',                cat: 'realistic' },
+  { q: '5th grade math',                   cat: 'realistic' },
+  { q: 'high school history',              cat: 'realistic' },
+  { q: 'early childhood literacy',         cat: 'realistic' },
+  { q: 'K-2 phonics',                      cat: 'realistic' },
+  { q: '9-12 algebra',                     cat: 'realistic' },
+
+  // Edge cases — adversarial / boundary input
+  { q: '',               cat: 'edge' },  // empty
+  { q: '   ',            cat: 'edge' },  // whitespace only
+  { q: '?',              cat: 'edge' },  // punctuation only
+  { q: 'math!',          cat: 'edge' },  // word with trailing punctuation
+  { q: 'MATH',           cat: 'edge' },  // all uppercase
+  { q: 'Math math',      cat: 'edge' },  // duplicate words
+  { q: 'x',              cat: 'edge' },  // single character
+  { q: '123',            cat: 'edge' },  // numeric only
+  { q: '3rd grade & math', cat: 'edge' } // mixed punctuation
+];
+
+const CATEGORY_ORDER = ['stopword','noise','typo','education','subject','acronym','grade','phrase','pedagogy','topic','method','series','taxonomy','realistic','edge'];
+
+const CATEGORY_LABELS = {
+  stopword:  'Stopwords — common English words',
+  education: 'Education terms — single-word domain queries',
+  noise:     'Substring noise — short queries that match unintended words',
+  typo:      'Typos — common keystroke errors (V6+ should recover)',
+  subject:   'Subjects — exact taxonomy values from the corpus',
+  acronym:   'Acronyms — short education abbreviations',
+  grade:     'Grade-level queries — how teachers actually type grades',
+  phrase:    'Multi-word phrases — real teaching-practice terms',
+  pedagogy:  'Pedagogy concepts — often appear in SubTitle/Body',
+  topic:     'Topics — taxonomy values from the Topics field',
+  method:    'Methods — pedagogical approaches teachers ask about',
+  series:    'Series — known brand / series names in the corpus',
+  taxonomy:  'Taxonomy terms — primarily in Subjects/Topics/Grades/RawTags',
+  realistic: 'Realistic queries — natural-language teacher searches',
+  edge:      'Edge cases — adversarial / boundary input'
+};
+
+function analyzeQuery(query, videos) {
+  const result = search(query, videos);
+  const matches = (result.empty || result.noSearchResultFound) ? [] : result.results;
+
+  let titleHits = 0, subTitleOnly = 0, bodyOnly = 0, taxonomyOnly = 0, multiField = 0;
+  const fieldCounts = { Title: 0, SubTitle: 0, Body: 0, Category: 0, Subjects: 0, Grades: 0, Topics: 0, RawTags: 0 };
+  const tax = ['Category', 'Subjects', 'Grades', 'Topics', 'RawTags'];
+
+  for (const r of matches) {
+    if (r.titleIdx >= 0) titleHits++;
+    const f = r.fields || [];
+    f.forEach(name => { if (name in fieldCounts) fieldCounts[name]++; });
+    const hasTitle = f.includes('Title');
+    const hasSub   = f.includes('SubTitle');
+    const hasBody  = f.includes('Body');
+    const hasTax   = f.some(x => tax.includes(x));
+    if (!hasTitle && !hasSub && !hasBody && hasTax) taxonomyOnly++;
+    if (!hasTitle && !hasBody && hasSub && !hasTax) subTitleOnly++;
+    if (!hasTitle && !hasSub && hasBody && !hasTax) bodyOnly++;
+    if (f.length >= 3) multiField++;
+  }
+
+  return {
+    query,
+    totalResults: matches.length,
+    pctOfCorpus: videos.length ? (matches.length / videos.length) : 0,
+    titleHits,
+    titleHitRatio: matches.length ? (titleHits / matches.length) : 0,
+    fieldCounts,
+    taxonomyOnly,
+    bodyOnly,
+    subTitleOnly,
+    multiField,
+    noResults: matches.length === 0,
+    fallback: !!result.noSearchResultFound,
+    top5: matches.slice(0, 5).map(r => ({
+      title: r.video.title,
+      titleIdx: r.titleIdx,
+      fields: r.fields
+    })),
+    bottom5: matches.slice(Math.max(0, matches.length - 5)).map(r => ({
+      title: r.video.title,
+      titleIdx: r.titleIdx,
+      fields: r.fields
+    }))
+  };
+}
+
+async function runAnalysis() {
+  const btn = document.getElementById('runAnalysis');
+  const out = document.getElementById('analysisOutput');
+  btn.disabled = true;
+  btn.textContent = 'Running…';
+  out.innerHTML = '<p style="color:#666">Running analysis on ' + VIDEOS.length + ' videos…</p>';
+  await new Promise(r => setTimeout(r, 30));
+
+  const t0 = performance.now();
+  const stats = [];
+  for (const t of TEST_QUERIES) {
+    const s = analyzeQuery(t.q, VIDEOS);
+    s.category = t.cat;
+    stats.push(s);
+  }
+  const elapsed = performance.now() - t0;
+
+  window.__lastAnalysis = { stats, elapsed, corpus: VIDEOS.length, ts: new Date().toISOString() };
+  renderReport(stats, elapsed);
+  btn.disabled = false;
+  btn.textContent = 'Re-run analysis';
+}
+
+function renderReport(stats, elapsedMs) {
+  const corpus = VIDEOS.length;
+
+  const highCoverage = stats.filter(s => s.pctOfCorpus > 0.25);
+  const typoStats = stats.filter(s => s.category === 'typo');
+  const typoZero = typoStats.filter(s => s.noResults);
+  const zeroTitleHits = stats.filter(s => s.totalResults > 0 && s.titleHits === 0);
+  const bodyDominant = stats.filter(s => s.totalResults > 10 && s.bodyOnly / s.totalResults > 0.5);
+  const allNoResults = stats.filter(s => s.noResults);
+  const cleanTitleLed = stats.filter(s => s.totalResults > 0 && s.titleHitRatio > 0.5);
+
+  // Notable anomalies
+  const anomalies = [];
+  for (const s of highCoverage.slice().sort((a,b)=>b.pctOfCorpus-a.pctOfCorpus).slice(0, 5)) {
+    anomalies.push(`<code>${escapeHtml(s.query)}</code> returns ${s.totalResults} of ${corpus} videos (${(s.pctOfCorpus*100).toFixed(1)}%)`);
+  }
+  for (const s of zeroTitleHits.slice(0, 3)) {
+    anomalies.push(`<code>${escapeHtml(s.query)}</code> has ${s.totalResults} matches but ZERO in the title — sorted alphabetically with no relevance signal`);
+  }
+  for (const s of bodyDominant.slice(0, 3)) {
+    anomalies.push(`<code>${escapeHtml(s.query)}</code> — ${s.bodyOnly}/${s.totalResults} matches are body-only (${((s.bodyOnly/s.totalResults)*100).toFixed(0)}%) — buried noise`);
+  }
+
+  let html = `
+    <p class="report-meta">Ran ${stats.length} queries against ${corpus} videos in ${elapsedMs.toFixed(0)} ms.</p>
+
+    <h2>Key findings</h2>
+    <div class="findings-box">
+      <div class="finding bad">🔴 <strong>${highCoverage.length}</strong> queries return more than 25% of the corpus (stopword problem — no relevance signal for these)</div>
+      ${highCoverage.length ? `<div class="finding-detail">Worst: ${highCoverage.slice().sort((a,b)=>b.pctOfCorpus-a.pctOfCorpus).slice(0,5).map(s => `<code>${escapeHtml(s.query)}</code> (${(s.pctOfCorpus*100).toFixed(0)}%)`).join(', ')}</div>` : ''}
+
+      <div class="finding bad">🔴 <strong>${typoZero.length}/${typoStats.length}</strong> typo queries return zero results (no fuzzy / typo tolerance)</div>
+      ${typoZero.length ? `<div class="finding-detail">Failing typos: ${typoZero.map(s => `<code>${escapeHtml(s.query)}</code>`).join(', ')}</div>` : ''}
+
+      <div class="finding warn">🟡 <strong>${zeroTitleHits.length}</strong> queries return results but NONE have the term in the title (alphabetical fallback only)</div>
+      ${zeroTitleHits.length ? `<div class="finding-detail">${zeroTitleHits.slice(0,5).map(s => `<code>${escapeHtml(s.query)}</code> (${s.totalResults})`).join(', ')}${zeroTitleHits.length>5?', …':''}</div>` : ''}
+
+      <div class="finding warn">🟡 <strong>${bodyDominant.length}</strong> queries where over half of results matched ONLY in Body (likely noise)</div>
+      ${bodyDominant.length ? `<div class="finding-detail">${bodyDominant.slice(0,5).map(s => `<code>${escapeHtml(s.query)}</code> (${s.bodyOnly}/${s.totalResults} body-only)`).join(', ')}</div>` : ''}
+
+      <div class="finding good">✅ <strong>${cleanTitleLed.length}</strong> queries return clean title-led results (>50% of results have the term in the title)</div>
+    </div>
+
+    ${anomalies.length ? `
+      <h2>Notable anomalies</h2>
+      <ul class="anomaly-list">
+        ${anomalies.map(a => `<li>${a}</li>`).join('')}
+      </ul>
+    ` : ''}
+
+    <h2>Per-category results</h2>
+    ${CATEGORY_ORDER.map(cat => renderCategorySection(cat, stats)).join('')}
+
+    <div class="report-actions">
+      <button id="downloadMd">Download as Markdown</button>
+      <button id="downloadJson">Download as JSON</button>
+    </div>
+  `;
+
+  document.getElementById('analysisOutput').innerHTML = html;
+
+  document.getElementById('downloadMd').addEventListener('click', () => downloadReport(stats, elapsedMs, 'md'));
+  document.getElementById('downloadJson').addEventListener('click', () => downloadReport(stats, elapsedMs, 'json'));
+}
+
+function renderCategorySection(cat, allStats) {
+  const stats = allStats.filter(s => s.category === cat);
+  if (!stats.length) return '';
+  const openByDefault = ['stopword', 'typo'].includes(cat);
+
+  return `
+    <details class="cat" ${openByDefault ? 'open' : ''}>
+      <summary>${CATEGORY_LABELS[cat] || cat} (${stats.length})</summary>
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>Query</th>
+            <th>Results</th>
+            <th>% corpus</th>
+            <th>Title hits</th>
+            <th>Body-only</th>
+            <th>Tax-only</th>
+            <th>Top result (titleIdx)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${stats.map(s => {
+            const rowCls = s.noResults ? 'no-results'
+              : (s.pctOfCorpus > 0.25 ? 'high-coverage'
+              : (s.totalResults > 0 && s.titleHits === 0 ? 'no-title-hits' : ''));
+            const topCell = s.noResults
+              ? '<em>no results</em>'
+              : (s.top5[0]
+                  ? escapeHtml(s.top5[0].title || '(no title)') + (s.top5[0].titleIdx >= 0
+                      ? ` <small>(pos ${s.top5[0].titleIdx})</small>`
+                      : ` <small>(not in title)</small>`)
+                  : '—');
+            return `<tr class="${rowCls}">
+              <td><code>${escapeHtml(s.query)}</code></td>
+              <td>${s.totalResults}</td>
+              <td>${(s.pctOfCorpus * 100).toFixed(1)}%</td>
+              <td>${s.titleHits}</td>
+              <td>${s.bodyOnly}</td>
+              <td>${s.taxonomyOnly}</td>
+              <td>${topCell}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </details>
+  `;
+}
+
+function buildMarkdown(stats, elapsedMs, corpus) {
+  const lines = [];
+  lines.push('# Search Algorithm Analysis Report');
+  lines.push('');
+  lines.push(`Generated: ${new Date().toISOString()}`);
+  lines.push(`Corpus: ${corpus} videos`);
+  lines.push(`Queries: ${stats.length}`);
+  lines.push(`Elapsed: ${elapsedMs.toFixed(0)} ms`);
+  lines.push('');
+
+  const highCoverage = stats.filter(s => s.pctOfCorpus > 0.25);
+  const typoStats = stats.filter(s => s.category === 'typo');
+  const typoZero = typoStats.filter(s => s.noResults);
+  const zeroTitleHits = stats.filter(s => s.totalResults > 0 && s.titleHits === 0);
+  const bodyDominant = stats.filter(s => s.totalResults > 10 && s.bodyOnly / s.totalResults > 0.5);
+  const cleanTitleLed = stats.filter(s => s.totalResults > 0 && s.titleHitRatio > 0.5);
+
+  lines.push('## Key findings');
+  lines.push('');
+  lines.push(`- 🔴 **${highCoverage.length}** queries return more than 25% of the corpus (stopword problem)`);
+  if (highCoverage.length) {
+    lines.push(`  - Worst: ${highCoverage.slice().sort((a,b)=>b.pctOfCorpus-a.pctOfCorpus).slice(0,5).map(s => `\`${s.query}\` (${(s.pctOfCorpus*100).toFixed(0)}%)`).join(', ')}`);
+  }
+  lines.push(`- 🔴 **${typoZero.length}/${typoStats.length}** typo queries return zero results (no fuzzy / typo tolerance)`);
+  if (typoZero.length) {
+    lines.push(`  - Failing typos: ${typoZero.map(s => `\`${s.query}\``).join(', ')}`);
+  }
+  lines.push(`- 🟡 **${zeroTitleHits.length}** queries return results but NONE have the term in the title (alphabetical fallback only)`);
+  if (zeroTitleHits.length) {
+    lines.push(`  - ${zeroTitleHits.slice(0,8).map(s => `\`${s.query}\` (${s.totalResults})`).join(', ')}`);
+  }
+  lines.push(`- 🟡 **${bodyDominant.length}** queries where over half of results matched ONLY in Body (likely noise)`);
+  lines.push(`- ✅ **${cleanTitleLed.length}** queries return clean title-led results`);
+  lines.push('');
+
+  for (const cat of CATEGORY_ORDER) {
+    const subset = stats.filter(s => s.category === cat);
+    if (!subset.length) continue;
+    lines.push(`## ${CATEGORY_LABELS[cat] || cat}`);
+    lines.push('');
+    lines.push('| Query | Results | % corpus | Title hits | Body-only | Tax-only | Top result |');
+    lines.push('|---|---:|---:|---:|---:|---:|---|');
+    for (const s of subset) {
+      const top = s.noResults ? '_no results_'
+        : (s.top5[0]
+            ? `${(s.top5[0].title || '').replace(/\|/g,'\\|')}${s.top5[0].titleIdx >= 0 ? ` (pos ${s.top5[0].titleIdx})` : ' (not in title)'}`
+            : '—');
+      lines.push(`| \`${s.query}\` | ${s.totalResults} | ${(s.pctOfCorpus*100).toFixed(1)}% | ${s.titleHits} | ${s.bodyOnly} | ${s.taxonomyOnly} | ${top} |`);
+    }
+    lines.push('');
+  }
+
+  lines.push('## Per-query top 5 (for spot-checking)');
+  lines.push('');
+  for (const s of stats) {
+    if (s.noResults || s.totalResults === 0) continue;
+    lines.push(`### \`${s.query}\` — ${s.totalResults} matches`);
+    lines.push('');
+    for (const r of s.top5) {
+      const pos = r.titleIdx >= 0 ? `pos ${r.titleIdx}` : 'not in title';
+      lines.push(`- **${(r.title || '(no title)').replace(/\|/g,'\\|')}** (${pos}) — matched in: ${(r.fields || []).join(', ') || '—'}`);
+    }
+    lines.push('');
+  }
+
+  return lines.join('\n');
+}
+
+function downloadReport(stats, elapsedMs, format) {
+  const corpus = VIDEOS.length;
+  const variantInfo = { key: currentVariant, label: VARIANTS[currentVariant].label, desc: VARIANTS[currentVariant].desc };
+  const content = format === 'json'
+    ? JSON.stringify({ generated: new Date().toISOString(), variant: variantInfo, corpus, elapsedMs, stats }, null, 2)
+    : buildMarkdown(stats, elapsedMs, corpus);
+  const mime = format === 'json' ? 'application/json' : 'text/markdown';
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `search-analysis-${new Date().toISOString().slice(0,10)}.${format}`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('runAnalysis').addEventListener('click', runAnalysis);
+
+// ===================================================================
+// VARIANT SELECTOR + COMPARISON RUNNER
+// ===================================================================
+
+document.getElementById('variantSelect').addEventListener('change', e => {
+  currentVariant = e.target.value;
+  updateVariantDesc();
+  if (qEl.value) qEl.dispatchEvent(new Event('input'));
+});
+updateVariantDesc();
+
+async function runComparison() {
+  const btn = document.getElementById('runComparison');
+  const out = document.getElementById('analysisOutput');
+  btn.disabled = true;
+  btn.textContent = 'Comparing…';
+  const comparedKeys = comparisonVariantKeys();
+  out.innerHTML = `<p style="color:#666">Running ${TEST_QUERIES.length} queries × ${comparedKeys.length} variants on ${VIDEOS.length} videos…</p>`;
+  await new Promise(r => setTimeout(r, 30));
+
+  const t0 = performance.now();
+  const saved = currentVariant;
+  const allResults = {};
+  for (const variantKey of comparedKeys) {
+    currentVariant = variantKey;
+    const stats = TEST_QUERIES.map(t => {
+      const s = analyzeQuery(t.q, VIDEOS);
+      s.category = t.cat;
+      return s;
+    });
+    allResults[variantKey] = stats;
+    await new Promise(r => setTimeout(r, 0)); // yield UI
+  }
+  currentVariant = saved;
+  const elapsed = performance.now() - t0;
+
+  window.__lastComparison = { allResults, elapsed, corpus: VIDEOS.length, ts: new Date().toISOString() };
+  renderComparison(allResults, elapsed);
+  btn.disabled = false;
+  btn.textContent = 'Re-run comparison';
+}
+
+function renderComparison(allResults, elapsedMs) {
+  const corpus = VIDEOS.length;
+  const variantKeys = comparisonVariantKeys();
+
+  const aggregates = {};
+  for (const vk of variantKeys) {
+    const stats = allResults[vk];
+    const realistic = stats.filter(s => s.category === 'realistic');
+    const typo = stats.filter(s => s.category === 'typo');
+    const stopword = stats.filter(s => s.category === 'stopword');
+    const withResults = stats.filter(s => s.totalResults > 0);
+    aggregates[vk] = {
+      realisticZero: realistic.filter(s => s.noResults).length,
+      typoZero: typo.filter(s => s.noResults).length,
+      stopwordHighCov: stopword.filter(s => s.pctOfCorpus > 0.25).length,
+      noResultsAll: stats.filter(s => s.noResults).length,
+      zeroTitleHits: withResults.filter(s => s.titleHits === 0).length,
+      avgTitleHitRatio: withResults.length ? withResults.reduce((a, s) => a + s.titleHitRatio, 0) / withResults.length : 0,
+      meanResults: stats.reduce((a, s) => a + s.totalResults, 0) / stats.length
+    };
+  }
+
+  let html = `
+    <p class="report-meta">Compared ${variantKeys.length} variants on ${TEST_QUERIES.length} queries against ${corpus} videos in ${elapsedMs.toFixed(0)} ms.</p>
+    <h2>Variant comparison — summary metrics</h2>
+    <table class="comparison-table">
+      <caption>Green = best variant for that metric. Lower is better for "zero" / "high coverage" rows; higher is better for title-hit ratio.</caption>
+      <thead>
+        <tr><th>Metric</th>${variantKeys.map(v => `<th>${v.toUpperCase()}</th>`).join('')}</tr>
+      </thead>
+      <tbody>
+        ${metricRow('Realistic queries returning 0 results (out of 10)', variantKeys, aggregates, 'realisticZero', 'min')}
+        ${metricRow('Typo queries returning 0 results (out of 12)', variantKeys, aggregates, 'typoZero', 'min')}
+        ${metricRow('Stopwords returning >25% of corpus (out of 12)', variantKeys, aggregates, 'stopwordHighCov', 'min')}
+        ${metricRow('Total queries returning 0 results (out of ' + TEST_QUERIES.length + ')', variantKeys, aggregates, 'noResultsAll', 'min')}
+        ${metricRow('Queries with results but 0 title-hits', variantKeys, aggregates, 'zeroTitleHits', 'min')}
+        ${metricRow('Mean title-hit ratio', variantKeys, aggregates, 'avgTitleHitRatio', 'max', v => (v*100).toFixed(1) + '%')}
+        ${metricRow('Mean results per query', variantKeys, aggregates, 'meanResults', null, v => v.toFixed(0))}
+      </tbody>
+    </table>
+
+    ${CATEGORY_ORDER.map(cat => {
+      const metric = cat === 'stopword' ? 'pctOfCorpus'
+                   : cat === 'pedagogy' ? 'titleHitRatio'
+                   : 'totalResults';
+      const metricSuffix = metric === 'pctOfCorpus' ? ' [% of corpus]'
+                         : metric === 'titleHitRatio' ? ' [title-hit ratio]'
+                         : ' [result count]';
+      const label = (CATEGORY_LABELS[cat] || cat) + metricSuffix;
+      return perQueryTable(allResults, variantKeys, cat, label, metric);
+    }).join('')}
+
+    <div class="report-actions">
+      <button id="downloadComparisonJson">Download comparison as JSON</button>
+    </div>
+  `;
+  document.getElementById('analysisOutput').innerHTML = html;
+  document.getElementById('downloadComparisonJson').addEventListener('click', () => downloadComparison(allResults, elapsedMs));
+}
+
+function metricRow(label, variantKeys, aggregates, key, bestDir, formatter) {
+  const values = variantKeys.map(v => aggregates[v][key]);
+  const best = bestDir === 'min' ? Math.min(...values) : bestDir === 'max' ? Math.max(...values) : null;
+  return `<tr>
+    <td>${label}</td>
+    ${variantKeys.map((v, i) => {
+      const val = values[i];
+      const isBest = best !== null && val === best;
+      const display = formatter ? formatter(val) : val;
+      return `<td class="${isBest ? 'winner' : ''}">${display}</td>`;
+    }).join('')}
+  </tr>`;
+}
+
+function perQueryTable(allResults, variantKeys, category, title, metric = 'totalResults') {
+  const sample = allResults[variantKeys[0]].filter(s => s.category === category);
+  if (sample.length === 0) return '';
+  const queries = sample.map(s => s.query);
+  const queryIndex = q => TEST_QUERIES.findIndex(t => t.q === q);
+
+  const fmt = v => {
+    if (metric === 'pctOfCorpus')    return (v*100).toFixed(0) + '%';
+    if (metric === 'titleHitRatio')  return (v*100).toFixed(0) + '%';
+    return v;
+  };
+
+  return `<details class="cat" open>
+    <summary><strong>${title}</strong> <span style="color:#6b7280; font-weight:normal; font-size:12px;">(${queries.length} ${queries.length === 1 ? 'query' : 'queries'})</span></summary>
+    <div class="scroll-box">
+      <table class="comparison-table">
+        <thead><tr><th>Query</th>${variantKeys.map(v => `<th>${v.toUpperCase()}</th>`).join('')}</tr></thead>
+        <tbody>
+          ${queries.map(q => {
+            const idx = queryIndex(q);
+            const values = variantKeys.map(v => allResults[v][idx][metric]);
+            return `<tr>
+              <td><code>${escapeHtml(q) || '<em style="color:#9ca3af">(empty)</em>'}</code></td>
+              ${values.map(val => {
+                const bad = (metric === 'totalResults' && val === 0) ||
+                            (metric === 'titleHitRatio' && val === 0) ||
+                            (metric === 'pctOfCorpus' && val > 0.25);
+                return `<td class="${bad ? 'loser' : ''}">${fmt(val)}</td>`;
+              }).join('')}
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  </details>`;
+}
+
+function downloadComparison(allResults, elapsedMs) {
+  const content = JSON.stringify({
+    generated: new Date().toISOString(),
+    corpus: VIDEOS.length,
+    elapsedMs,
+    variants: Object.fromEntries(Object.entries(VARIANTS).filter(([, v]) => !v.isMaster).map(([k, v]) => [k, { label: v.label, desc: v.desc }])),
+    results: allResults
+  }, null, 2);
+  const blob = new Blob([content], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `search-comparison-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('runComparison').addEventListener('click', runComparison);
+</script>
+
+</body>
+</html>
